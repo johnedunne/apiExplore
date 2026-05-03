@@ -1,0 +1,1086 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>API EXPLORER — RapidAPI Data Scout</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Space+Mono:wght@400;700&family=Syne:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #0a0a0f;
+    --surface: #111118;
+    --surface2: #1a1a24;
+    --border: #2a2a3a;
+    --accent: #00e5ff;
+    --accent2: #ff6b35;
+    --accent3: #a8ff3e;
+    --text: #e8e8f0;
+    --muted: #666680;
+    --danger: #ff4545;
+    --success: #00e5a0;
+    --warning: #ffd600;
+    --font-mono: 'Space Mono', monospace;
+    --font-sans: 'Syne', sans-serif;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: var(--font-sans);
+    min-height: 100vh;
+    overflow-x: hidden;
+  }
+
+  /* Scanline overlay */
+  body::before {
+    content: '';
+    position: fixed; inset: 0;
+    background: repeating-linear-gradient(0deg, transparent, transparent 2px, rgba(0,229,255,0.015) 2px, rgba(0,229,255,0.015) 4px);
+    pointer-events: none;
+    z-index: 9999;
+  }
+
+  /* HEADER */
+  .header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 18px 32px;
+    border-bottom: 1px solid var(--border);
+    background: var(--surface);
+    position: sticky; top: 0; z-index: 100;
+  }
+
+  .logo {
+    font-family: var(--font-mono);
+    font-size: 13px;
+    letter-spacing: 0.2em;
+    color: var(--accent);
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+  .logo-dot { width: 8px; height: 8px; background: var(--accent); border-radius: 50%; animation: pulse 2s infinite; }
+  @keyframes pulse { 0%,100%{opacity:1;transform:scale(1)} 50%{opacity:0.4;transform:scale(0.8)} }
+
+  .header-title { font-size: 20px; font-weight: 800; letter-spacing: -0.02em; }
+  .header-title span { color: var(--accent); }
+
+  .header-status {
+    font-family: var(--font-mono);
+    font-size: 11px;
+    color: var(--muted);
+    display: flex; align-items: center; gap: 16px;
+  }
+  .status-pill {
+    display: flex; align-items: center; gap: 6px;
+    padding: 4px 10px;
+    border: 1px solid var(--border);
+    border-radius: 20px;
+    font-size: 10px;
+  }
+  .status-pill.active { border-color: var(--success); color: var(--success); }
+  .status-pill .dot { width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
+
+  /* MAIN LAYOUT */
+  .main { display: grid; grid-template-columns: 340px 1fr; min-height: calc(100vh - 62px); }
+
+  /* SIDEBAR */
+  .sidebar {
+    background: var(--surface);
+    border-right: 1px solid var(--border);
+    display: flex; flex-direction: column;
+    overflow-y: auto;
+  }
+
+  .sidebar-section {
+    padding: 20px;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .section-label {
+    font-family: var(--font-mono);
+    font-size: 10px;
+    letter-spacing: 0.2em;
+    color: var(--muted);
+    text-transform: uppercase;
+    margin-bottom: 14px;
+    display: flex; align-items: center; gap: 8px;
+  }
+  .section-label::after { content:''; flex:1; height:1px; background: var(--border); }
+
+  .input-group { margin-bottom: 12px; }
+  .input-label { font-size: 11px; color: var(--muted); margin-bottom: 6px; display: block; font-family: var(--font-mono); }
+
+  input[type="text"], input[type="password"], select, textarea {
+    width: 100%;
+    background: var(--bg);
+    border: 1px solid var(--border);
+    color: var(--text);
+    font-family: var(--font-mono);
+    font-size: 12px;
+    padding: 9px 12px;
+    border-radius: 4px;
+    outline: none;
+    transition: border-color 0.2s;
+  }
+  input:focus, select:focus, textarea:focus { border-color: var(--accent); box-shadow: 0 0 0 2px rgba(0,229,255,0.1); }
+  select option { background: var(--surface2); }
+  textarea { resize: vertical; min-height: 80px; }
+
+  .btn {
+    display: inline-flex; align-items: center; gap: 8px;
+    padding: 10px 18px;
+    border: none; border-radius: 4px;
+    font-family: var(--font-mono); font-size: 12px; font-weight: 700;
+    cursor: pointer; transition: all 0.15s;
+    letter-spacing: 0.05em;
+  }
+  .btn-primary { background: var(--accent); color: #000; width: 100%; justify-content: center; }
+  .btn-primary:hover { background: #33ecff; transform: translateY(-1px); }
+  .btn-secondary { background: var(--surface2); color: var(--text); border: 1px solid var(--border); }
+  .btn-secondary:hover { border-color: var(--accent); color: var(--accent); }
+  .btn-danger { background: transparent; color: var(--danger); border: 1px solid var(--danger); }
+  .btn-sm { padding: 6px 12px; font-size: 11px; }
+  .btn:disabled { opacity: 0.4; cursor: not-allowed; transform: none; }
+
+  /* Saved APIs list */
+  .api-list { display: flex; flex-direction: column; gap: 8px; }
+  .api-item {
+    padding: 10px 12px;
+    background: var(--bg);
+    border: 1px solid var(--border);
+    border-radius: 4px;
+    cursor: pointer;
+    transition: all 0.15s;
+    display: flex; justify-content: space-between; align-items: center;
+  }
+  .api-item:hover { border-color: var(--accent); }
+  .api-item.active { border-color: var(--accent); background: rgba(0,229,255,0.05); }
+  .api-item-name { font-size: 13px; font-weight: 600; }
+  .api-item-host { font-family: var(--font-mono); font-size: 10px; color: var(--muted); margin-top: 2px; }
+  .api-item-actions { display: flex; gap: 4px; }
+  .icon-btn {
+    background: none; border: none; color: var(--muted);
+    cursor: pointer; padding: 4px; border-radius: 3px; font-size: 14px;
+    transition: color 0.15s;
+  }
+  .icon-btn:hover { color: var(--accent); }
+  .icon-btn.del:hover { color: var(--danger); }
+
+  /* CONTENT AREA */
+  .content { overflow-y: auto; padding: 28px; background: var(--bg); }
+
+  .content-empty {
+    height: 100%;
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    gap: 16px; color: var(--muted);
+    font-family: var(--font-mono); font-size: 13px; text-align: center;
+  }
+  .content-empty .big-icon { font-size: 48px; opacity: 0.3; }
+
+  /* Tiles Grid */
+  .tiles-header {
+    display: flex; align-items: center; justify-content: space-between;
+    margin-bottom: 24px;
+  }
+  .tiles-header h2 { font-size: 22px; font-weight: 800; }
+  .tiles-header h2 span { color: var(--accent); }
+
+  .tiles-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+    gap: 16px;
+    margin-bottom: 28px;
+  }
+
+  /* TILE */
+  .tile {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 18px;
+    position: relative;
+    overflow: hidden;
+    transition: border-color 0.2s, transform 0.2s;
+    animation: fadeUp 0.4s ease both;
+  }
+  @keyframes fadeUp { from{opacity:0;transform:translateY(12px)} to{opacity:1;transform:translateY(0)} }
+  .tile:hover { border-color: rgba(0,229,255,0.4); transform: translateY(-2px); }
+
+  .tile::before {
+    content: '';
+    position: absolute; top: 0; left: 0; right: 0; height: 2px;
+    background: var(--tile-accent, var(--accent));
+  }
+
+  .tile-header { display: flex; align-items: flex-start; justify-content: space-between; margin-bottom: 12px; }
+  .tile-icon { font-size: 22px; }
+  .tile-badge {
+    font-family: var(--font-mono); font-size: 9px; letter-spacing: 0.1em;
+    padding: 3px 8px; border-radius: 3px;
+    background: rgba(0,229,255,0.12); color: var(--accent);
+    border: 1px solid rgba(0,229,255,0.25);
+  }
+  .tile-badge.warn { background: rgba(255,214,0,0.12); color: var(--warning); border-color: rgba(255,214,0,0.25); }
+  .tile-badge.ok { background: rgba(0,229,160,0.12); color: var(--success); border-color: rgba(0,229,160,0.25); }
+  .tile-badge.err { background: rgba(255,69,69,0.12); color: var(--danger); border-color: rgba(255,69,69,0.25); }
+
+  .tile-label { font-size: 11px; color: var(--muted); font-family: var(--font-mono); letter-spacing: 0.1em; text-transform: uppercase; margin-bottom: 4px; }
+  .tile-value { font-size: 28px; font-weight: 800; line-height: 1; }
+  .tile-value.mono { font-family: var(--font-mono); font-size: 22px; }
+  .tile-sub { font-size: 11px; color: var(--muted); margin-top: 6px; font-family: var(--font-mono); }
+
+  /* Wide tile */
+  .tile.wide { grid-column: span 2; }
+  .tile.full { grid-column: 1 / -1; }
+
+  /* Endpoint list tile */
+  .endpoint-list { display: flex; flex-direction: column; gap: 6px; max-height: 240px; overflow-y: auto; }
+  .endpoint-row {
+    display: flex; align-items: center; gap: 10px;
+    padding: 7px 10px;
+    background: var(--bg);
+    border: 1px solid var(--border);
+    border-radius: 4px;
+    cursor: pointer;
+    transition: all 0.15s;
+    font-family: var(--font-mono); font-size: 11px;
+  }
+  .endpoint-row:hover { border-color: var(--accent); }
+  .endpoint-row.selected { border-color: var(--accent); background: rgba(0,229,255,0.05); }
+  .method-badge {
+    font-size: 9px; font-weight: 700; padding: 2px 6px; border-radius: 2px;
+    min-width: 36px; text-align: center;
+  }
+  .method-GET { background: rgba(0,229,160,0.2); color: var(--success); }
+  .method-POST { background: rgba(0,229,255,0.2); color: var(--accent); }
+  .method-PUT { background: rgba(255,214,0,0.2); color: var(--warning); }
+  .method-DELETE { background: rgba(255,69,69,0.2); color: var(--danger); }
+  .endpoint-path { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .endpoint-description { color: var(--muted); font-size: 10px; }
+
+  /* Field analysis tile */
+  .field-list { display: flex; flex-direction: column; gap: 5px; max-height: 300px; overflow-y: auto; }
+  .field-row {
+    display: grid; grid-template-columns: 1fr 80px 60px;
+    gap: 8px; align-items: center;
+    padding: 6px 10px;
+    background: var(--bg);
+    border: 1px solid var(--border);
+    border-radius: 3px;
+    font-family: var(--font-mono); font-size: 11px;
+  }
+  .field-name { color: var(--accent); overflow: hidden; text-overflow: ellipsis; }
+  .field-type { color: var(--muted); font-size: 10px; }
+  .field-fill {
+    height: 4px; border-radius: 2px; background: var(--border);
+    position: relative; overflow: hidden;
+  }
+  .field-fill-bar { height: 100%; border-radius: 2px; background: var(--accent3); transition: width 0.6s ease; }
+  .field-fill-pct { font-size: 10px; color: var(--muted); text-align: right; }
+
+  /* Response viewer */
+  .response-viewer {
+    background: var(--bg);
+    border: 1px solid var(--border);
+    border-radius: 4px;
+    padding: 14px;
+    font-family: var(--font-mono);
+    font-size: 11px;
+    overflow: auto;
+    max-height: 320px;
+    line-height: 1.6;
+    white-space: pre-wrap;
+    color: #aef;
+  }
+  .response-viewer .key { color: var(--accent); }
+  .response-viewer .str { color: var(--accent3); }
+  .response-viewer .num { color: var(--accent2); }
+  .response-viewer .bool { color: var(--warning); }
+  .response-viewer .null { color: var(--muted); }
+
+  /* Score gauge */
+  .score-ring {
+    position: relative; width: 80px; height: 80px;
+    margin: 0 auto 8px;
+  }
+  .score-ring svg { transform: rotate(-90deg); }
+  .score-ring-text {
+    position: absolute; inset: 0;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 20px; font-weight: 800; font-family: var(--font-mono);
+  }
+
+  /* Display suggestion tile */
+  .display-options { display: flex; flex-wrap: wrap; gap: 8px; }
+  .display-chip {
+    padding: 6px 12px;
+    background: var(--bg);
+    border: 1px solid var(--border);
+    border-radius: 20px;
+    font-size: 11px; font-family: var(--font-mono);
+    cursor: pointer; transition: all 0.15s;
+  }
+  .display-chip:hover { border-color: var(--accent); color: var(--accent); }
+  .display-chip.recommended { border-color: var(--accent3); color: var(--accent3); background: rgba(168,255,62,0.07); }
+
+  /* Param tester */
+  .param-form { display: flex; flex-direction: column; gap: 8px; }
+  .param-row { display: grid; grid-template-columns: 120px 1fr; gap: 8px; align-items: center; }
+  .param-key { font-family: var(--font-mono); font-size: 11px; color: var(--accent); }
+
+  /* Bar chart mini */
+  .mini-bars { display: flex; align-items: flex-end; gap: 3px; height: 60px; }
+  .mini-bar {
+    flex: 1; border-radius: 2px 2px 0 0;
+    background: var(--accent);
+    opacity: 0.7;
+    transition: height 0.6s ease;
+    position: relative;
+    cursor: pointer;
+  }
+  .mini-bar:hover { opacity: 1; }
+  .mini-bar-label { font-family: var(--font-mono); font-size: 9px; color: var(--muted); margin-top: 4px; text-align: center; }
+
+  /* Loader */
+  .loader {
+    display: inline-block; width: 16px; height: 16px;
+    border: 2px solid var(--border);
+    border-top-color: var(--accent);
+    border-radius: 50%;
+    animation: spin 0.7s linear infinite;
+  }
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  .loading-overlay {
+    position: absolute; inset: 0;
+    background: rgba(10,10,15,0.85);
+    display: flex; align-items: center; justify-content: center;
+    border-radius: 6px; gap: 10px;
+    font-family: var(--font-mono); font-size: 12px; color: var(--muted);
+  }
+
+  /* Tabs */
+  .tab-bar { display: flex; gap: 2px; margin-bottom: 16px; border-bottom: 1px solid var(--border); }
+  .tab {
+    padding: 8px 16px;
+    font-size: 12px; font-family: var(--font-mono);
+    cursor: pointer; border: none; background: none; color: var(--muted);
+    border-bottom: 2px solid transparent; margin-bottom: -1px;
+    transition: all 0.15s;
+  }
+  .tab.active { color: var(--accent); border-bottom-color: var(--accent); }
+  .tab:hover:not(.active) { color: var(--text); }
+
+  /* Scrollbar */
+  ::-webkit-scrollbar { width: 6px; height: 6px; }
+  ::-webkit-scrollbar-track { background: var(--bg); }
+  ::-webkit-scrollbar-thumb { background: var(--border); border-radius: 3px; }
+  ::-webkit-scrollbar-thumb:hover { background: var(--muted); }
+
+  /* Toast */
+  #toast {
+    position: fixed; bottom: 24px; right: 24px;
+    background: var(--surface2); border: 1px solid var(--border);
+    color: var(--text); padding: 10px 16px;
+    border-radius: 4px; font-family: var(--font-mono); font-size: 12px;
+    transform: translateY(80px); opacity: 0;
+    transition: all 0.3s; z-index: 9998;
+    max-width: 320px;
+  }
+  #toast.show { transform: translateY(0); opacity: 1; }
+  #toast.success { border-color: var(--success); color: var(--success); }
+  #toast.error { border-color: var(--danger); color: var(--danger); }
+
+  /* Add API modal */
+  .modal-backdrop {
+    display: none; position: fixed; inset: 0;
+    background: rgba(0,0,0,0.7);
+    z-index: 200; align-items: center; justify-content: center;
+  }
+  .modal-backdrop.open { display: flex; }
+  .modal {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 28px;
+    width: 480px; max-width: 95vw;
+    animation: fadeUp 0.3s ease;
+  }
+  .modal h3 { font-size: 18px; font-weight: 800; margin-bottom: 20px; }
+
+  .quick-api-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 16px; }
+  .quick-api-btn {
+    padding: 10px 12px;
+    background: var(--bg);
+    border: 1px solid var(--border);
+    border-radius: 4px;
+    cursor: pointer;
+    transition: all 0.15s;
+    text-align: left;
+  }
+  .quick-api-btn:hover { border-color: var(--accent); }
+  .quick-api-btn .name { font-size: 13px; font-weight: 600; color: var(--text); }
+  .quick-api-btn .host-tag { font-family: var(--font-mono); font-size: 10px; color: var(--muted); margin-top: 2px; }
+
+  @media (max-width: 900px) {
+    .main { grid-template-columns: 1fr; }
+    .sidebar { display: none; }
+  }
+</style>
+</head>
+<body>
+
+<!-- HEADER -->
+<header class="header">
+  <div class="logo"><div class="logo-dot"></div>RAPIDAPI SCOUT</div>
+  <div class="header-title">API <span>EXPLORER</span></div>
+  <div class="header-status">
+    <div class="status-pill active"><div class="dot"></div><span id="api-count">0</span> APIS LOADED</div>
+    <div class="status-pill" id="connection-status"><div class="dot"></div>READY</div>
+  </div>
+</header>
+
+<div class="main">
+  <!-- SIDEBAR -->
+  <aside class="sidebar">
+
+    <!-- Add API -->
+    <div class="sidebar-section">
+      <div class="section-label">Add API Connection</div>
+      <div class="input-group">
+        <label class="input-label">API NAME</label>
+        <input type="text" id="api-name" placeholder="e.g. Weather API" />
+      </div>
+      <div class="input-group">
+        <label class="input-label">RAPIDAPI HOST</label>
+        <input type="text" id="api-host" placeholder="e.g. api.example.p.rapidapi.com" />
+      </div>
+      <div class="input-group">
+        <label class="input-label">RAPIDAPI KEY</label>
+        <input type="password" id="api-key" placeholder="Your X-RapidAPI-Key" />
+      </div>
+      <div class="input-group">
+        <label class="input-label">BASE URL</label>
+        <input type="text" id="api-base-url" placeholder="https://api.example.p.rapidapi.com" />
+      </div>
+      <div class="input-group">
+        <label class="input-label">ENDPOINTS (one per line: METHOD /path)</label>
+        <textarea id="api-endpoints" placeholder="GET /weather&#10;GET /forecast&#10;GET /cities"></textarea>
+      </div>
+      <button class="btn btn-primary" onclick="addAPI()">⚡ ADD API</button>
+      <div style="margin-top:8px">
+        <button class="btn btn-secondary btn-sm" style="width:100%" onclick="document.getElementById('quickModal').classList.add('open')">↗ Quick Add (Presets)</button>
+      </div>
+    </div>
+
+    <!-- Saved APIs -->
+    <div class="sidebar-section" style="flex:1">
+      <div class="section-label">Saved APIs</div>
+      <div class="api-list" id="api-list">
+        <div style="font-family:var(--font-mono);font-size:11px;color:var(--muted);text-align:center;padding:20px 0">
+          No APIs added yet
+        </div>
+      </div>
+    </div>
+
+  </aside>
+
+  <!-- CONTENT -->
+  <main class="content" id="content">
+    <div class="content-empty">
+      <div class="big-icon">⬡</div>
+      <div>ADD AN API TO BEGIN EXPLORATION</div>
+      <div style="font-size:11px;color:var(--muted);max-width:280px;line-height:1.6">
+        Connect to any RapidAPI endpoint and instantly visualize data structure, field quality, and display recommendations.
+      </div>
+    </div>
+  </main>
+</div>
+
+<!-- Quick Add Modal -->
+<div class="modal-backdrop" id="quickModal">
+  <div class="modal">
+    <h3>⚡ Quick Add Presets</h3>
+    <div class="section-label">POPULAR RAPIDAPI CATEGORIES</div>
+    <div class="quick-api-grid" id="preset-grid"></div>
+    <button class="btn btn-secondary" style="width:100%;margin-top:8px" onclick="document.getElementById('quickModal').classList.remove('open')">CLOSE</button>
+  </div>
+</div>
+
+<div id="toast"></div>
+
+<script>
+// ═══════════════════════════════════════════════════════════
+// STATE
+// ═══════════════════════════════════════════════════════════
+const state = {
+  apis: [],
+  activeApi: null,
+  activeEndpoint: null,
+  responses: {},
+  activeTab: 'overview'
+};
+
+const PRESETS = [
+  { name: "News API", host: "newscatcher.p.rapidapi.com", baseUrl: "https://newscatcher.p.rapidapi.com", endpoints: ["GET /v2/latest_headlines", "GET /v2/sources", "GET /v2/search"] },
+  { name: "Weather", host: "open-weather13.p.rapidapi.com", baseUrl: "https://open-weather13.p.rapidapi.com", endpoints: ["GET /city/New%20York/EN"] },
+  { name: "Yahoo Finance", host: "yahoo-finance15.p.rapidapi.com", baseUrl: "https://yahoo-finance15.p.rapidapi.com/api", endpoints: ["GET /v1/markets/stock/quotes?ticker=AAPL", "GET /v2/markets/tickers"] },
+  { name: "IMDb Movies", host: "imdb8.p.rapidapi.com", baseUrl: "https://imdb8.p.rapidapi.com", endpoints: ["GET /title/find?q=inception", "GET /actors/list-most-popular-celebs"] },
+  { name: "Spotify", host: "spotify23.p.rapidapi.com", baseUrl: "https://spotify23.p.rapidapi.com", endpoints: ["GET /search?q=coldplay&type=tracks", "GET /playlist_tracks?id=37i9dQZF1DXcBWIGoYBM5M"] },
+  { name: "Twitter/X", host: "twitter-api45.p.rapidapi.com", baseUrl: "https://twitter-api45.p.rapidapi.com", endpoints: ["GET /timeline.php?screenname=elonmusk", "GET /search.php?query=AI"] },
+  { name: "Football", host: "api-football-v1.p.rapidapi.com", baseUrl: "https://v3.football.api-sports.io", endpoints: ["GET /leagues", "GET /teams?country=England", "GET /fixtures?live=all"] },
+  { name: "Reddit", host: "reddit34.p.rapidapi.com", baseUrl: "https://reddit34.p.rapidapi.com", endpoints: ["GET /getSubredditPosts?subreddit=programming&sort=hot", "GET /getSubreddit?subreddit=worldnews"] },
+];
+
+// ═══════════════════════════════════════════════════════════
+// INIT
+// ═══════════════════════════════════════════════════════════
+function init() {
+  // Load saved
+  const saved = JSON.parse(localStorage.getItem('scout_apis') || '[]');
+  state.apis = saved;
+  renderApiList();
+  renderPresets();
+}
+
+function renderPresets() {
+  const grid = document.getElementById('preset-grid');
+  grid.innerHTML = PRESETS.map((p, i) => `
+    <button class="quick-api-btn" onclick="loadPreset(${i})">
+      <div class="name">${p.name}</div>
+      <div class="host-tag">${p.host}</div>
+    </button>
+  `).join('');
+}
+
+function loadPreset(i) {
+  const p = PRESETS[i];
+  document.getElementById('api-name').value = p.name;
+  document.getElementById('api-host').value = p.host;
+  document.getElementById('api-base-url').value = p.baseUrl;
+  document.getElementById('api-endpoints').value = p.endpoints.join('\n');
+  document.getElementById('quickModal').classList.remove('open');
+  toast('Preset loaded — add your RapidAPI key and click ADD API', 'success');
+}
+
+// ═══════════════════════════════════════════════════════════
+// ADD / REMOVE API
+// ═══════════════════════════════════════════════════════════
+function addAPI() {
+  const name = document.getElementById('api-name').value.trim();
+  const host = document.getElementById('api-host').value.trim();
+  const key = document.getElementById('api-key').value.trim();
+  const baseUrl = document.getElementById('api-base-url').value.trim().replace(/\/$/, '');
+  const endpointsRaw = document.getElementById('api-endpoints').value.trim();
+
+  if (!name || !host || !key || !baseUrl) { toast('Please fill all required fields', 'error'); return; }
+
+  const endpoints = endpointsRaw.split('\n').filter(Boolean).map(line => {
+    const parts = line.trim().split(/\s+/);
+    const method = parts.length > 1 ? parts[0].toUpperCase() : 'GET';
+    const path = parts.length > 1 ? parts.slice(1).join('') : parts[0];
+    return { method, path };
+  });
+
+  const api = { id: Date.now(), name, host, key, baseUrl, endpoints, addedAt: new Date().toISOString() };
+  state.apis.push(api);
+  saveApis();
+  renderApiList();
+  clearForm();
+  selectApi(api.id);
+  toast(`${name} added`, 'success');
+}
+
+function removeAPI(id, e) {
+  e.stopPropagation();
+  state.apis = state.apis.filter(a => a.id !== id);
+  if (state.activeApi?.id === id) {
+    state.activeApi = null;
+    showEmpty();
+  }
+  saveApis();
+  renderApiList();
+  document.getElementById('api-count').textContent = state.apis.length;
+  toast('API removed');
+}
+
+function saveApis() {
+  localStorage.setItem('scout_apis', JSON.stringify(state.apis));
+  document.getElementById('api-count').textContent = state.apis.length;
+}
+
+function clearForm() {
+  ['api-name','api-host','api-key','api-base-url','api-endpoints'].forEach(id => document.getElementById(id).value = '');
+}
+
+// ═══════════════════════════════════════════════════════════
+// RENDER API LIST
+// ═══════════════════════════════════════════════════════════
+function renderApiList() {
+  const list = document.getElementById('api-list');
+  document.getElementById('api-count').textContent = state.apis.length;
+  if (!state.apis.length) {
+    list.innerHTML = `<div style="font-family:var(--font-mono);font-size:11px;color:var(--muted);text-align:center;padding:20px 0">No APIs added yet</div>`;
+    return;
+  }
+  list.innerHTML = state.apis.map(api => `
+    <div class="api-item ${state.activeApi?.id === api.id ? 'active' : ''}" onclick="selectApi(${api.id})">
+      <div>
+        <div class="api-item-name">${api.name}</div>
+        <div class="api-item-host">${api.host}</div>
+      </div>
+      <div class="api-item-actions">
+        <button class="icon-btn del" onclick="removeAPI(${api.id}, event)" title="Remove">✕</button>
+      </div>
+    </div>
+  `).join('');
+}
+
+// ═══════════════════════════════════════════════════════════
+// SELECT API — RENDER DASHBOARD
+// ═══════════════════════════════════════════════════════════
+function selectApi(id) {
+  state.activeApi = state.apis.find(a => a.id === id);
+  state.activeEndpoint = null;
+  renderApiList();
+  renderDashboard();
+}
+
+function renderDashboard() {
+  const api = state.activeApi;
+  const content = document.getElementById('content');
+
+  content.innerHTML = `
+    <div class="tiles-header">
+      <div>
+        <h2><span>${api.name}</span></h2>
+        <div style="font-family:var(--font-mono);font-size:11px;color:var(--muted);margin-top:4px">${api.host} · ${api.endpoints.length} endpoints configured</div>
+      </div>
+      <button class="btn btn-primary btn-sm" onclick="runAllEndpoints()">⚡ PROBE ALL</button>
+    </div>
+
+    <!-- Row 1: Summary tiles -->
+    <div class="tiles-grid" id="summary-tiles">
+      <div class="tile" style="--tile-accent:var(--accent)">
+        <div class="tile-header"><span class="tile-icon">⬡</span><span class="tile-badge">CONFIG</span></div>
+        <div class="tile-label">ENDPOINTS</div>
+        <div class="tile-value">${api.endpoints.length}</div>
+        <div class="tile-sub">configured for testing</div>
+      </div>
+      <div class="tile" style="--tile-accent:var(--accent2)">
+        <div class="tile-header"><span class="tile-icon">⚡</span><span class="tile-badge warn">PENDING</span></div>
+        <div class="tile-label">STATUS</div>
+        <div class="tile-value mono" style="font-size:16px;color:var(--muted)">NOT TESTED</div>
+        <div class="tile-sub">click PROBE ALL to start</div>
+      </div>
+      <div class="tile" style="--tile-accent:var(--accent3)" id="quality-tile">
+        <div class="tile-header"><span class="tile-icon">◎</span><span class="tile-badge">QUALITY</span></div>
+        <div class="tile-label">DATA SCORE</div>
+        <div class="tile-value mono" style="color:var(--muted)">—</div>
+        <div class="tile-sub">awaiting probe</div>
+      </div>
+      <div class="tile" style="--tile-accent:var(--accent)" id="fields-tile">
+        <div class="tile-header"><span class="tile-icon">▦</span><span class="tile-badge">SCHEMA</span></div>
+        <div class="tile-label">TOTAL FIELDS</div>
+        <div class="tile-value mono" style="color:var(--muted)">—</div>
+        <div class="tile-sub">awaiting probe</div>
+      </div>
+    </div>
+
+    <!-- Endpoint tiles -->
+    <div class="section-label" style="margin-bottom:14px">ENDPOINT TILES — CLICK TO TEST</div>
+    <div class="tiles-grid" id="endpoint-tiles">
+      ${api.endpoints.map((ep, i) => renderEndpointTile(ep, i)).join('')}
+    </div>
+
+    <!-- Response panel (hidden until test) -->
+    <div id="response-panel" style="display:none">
+      <div class="section-label" style="margin-bottom:14px">RESPONSE ANALYSIS</div>
+      <div class="tiles-grid" id="analysis-tiles"></div>
+    </div>
+  `;
+}
+
+function renderEndpointTile(ep, i) {
+  return `
+    <div class="tile" id="ep-tile-${i}" style="--tile-accent:var(--${methodColor(ep.method)})" onclick="testEndpoint(${i})">
+      <div class="tile-header">
+        <span class="method-badge method-${ep.method}">${ep.method}</span>
+        <span class="tile-badge" id="ep-badge-${i}">IDLE</span>
+      </div>
+      <div class="tile-label">ENDPOINT</div>
+      <div style="font-family:var(--font-mono);font-size:12px;word-break:break-all;color:var(--text);margin-top:4px">${ep.path}</div>
+      <div style="margin-top:12px;font-size:11px;color:var(--muted);font-family:var(--font-mono)" id="ep-meta-${i}">click to test</div>
+    </div>
+  `;
+}
+
+function methodColor(m) {
+  return { GET:'success', POST:'accent', PUT:'warning', DELETE:'danger' }[m] || 'accent';
+}
+
+// ═══════════════════════════════════════════════════════════
+// TEST ENDPOINTS
+// ═══════════════════════════════════════════════════════════
+async function testEndpoint(i) {
+  const api = state.activeApi;
+  const ep = api.endpoints[i];
+  const tile = document.getElementById(`ep-tile-${i}`);
+  const badge = document.getElementById(`ep-badge-${i}`);
+  const meta = document.getElementById(`ep-meta-${i}`);
+
+  badge.textContent = 'TESTING...';
+  badge.className = 'tile-badge warn';
+
+  // Add loader overlay
+  const overlay = document.createElement('div');
+  overlay.className = 'loading-overlay';
+  overlay.innerHTML = `<div class="loader"></div><span>probing...</span>`;
+  tile.appendChild(overlay);
+
+  const t0 = Date.now();
+  try {
+    const url = api.baseUrl + ep.path;
+    const res = await fetch(url, {
+      method: ep.method,
+      headers: {
+        'X-RapidAPI-Key': api.key,
+        'X-RapidAPI-Host': api.host,
+        'Content-Type': 'application/json'
+      }
+    });
+
+    const elapsed = Date.now() - t0;
+    const data = await res.json().catch(() => null);
+
+    state.responses[i] = { status: res.status, elapsed, data, ok: res.ok };
+
+    badge.textContent = res.status;
+    badge.className = `tile-badge ${res.ok ? 'ok' : 'err'}`;
+    meta.textContent = `${elapsed}ms · ${res.ok ? 'OK' : 'ERROR'}`;
+
+    if (res.ok && data) {
+      showAnalysis(i, data, elapsed);
+    }
+
+    updateSummaryTiles();
+  } catch (err) {
+    badge.textContent = 'FAILED';
+    badge.className = 'tile-badge err';
+    meta.textContent = err.message;
+    state.responses[i] = { status: 0, elapsed: Date.now() - t0, data: null, ok: false, error: err.message };
+  } finally {
+    tile.removeChild(overlay);
+  }
+}
+
+async function runAllEndpoints() {
+  const api = state.activeApi;
+  for (let i = 0; i < api.endpoints.length; i++) {
+    await testEndpoint(i);
+    await new Promise(r => setTimeout(r, 300));
+  }
+  toast('All endpoints probed', 'success');
+}
+
+// ═══════════════════════════════════════════════════════════
+// ANALYSIS
+// ═══════════════════════════════════════════════════════════
+function showAnalysis(epIdx, data, elapsed) {
+  const panel = document.getElementById('response-panel');
+  panel.style.display = 'block';
+
+  const analysis = analyzeData(data);
+  const suggestions = suggestDisplay(analysis, data);
+
+  document.getElementById('analysis-tiles').innerHTML = `
+    <!-- Raw Response -->
+    <div class="tile full" style="--tile-accent:var(--accent)">
+      <div class="tile-header">
+        <span class="tile-icon">{ }</span>
+        <span class="tile-badge ok">RAW RESPONSE · EP ${epIdx}</span>
+      </div>
+      <div class="tile-label" style="margin-bottom:8px">JSON PREVIEW</div>
+      <div class="response-viewer">${syntaxHL(JSON.stringify(data, null, 2).slice(0, 3000) + (JSON.stringify(data).length > 3000 ? '\n... (truncated)' : ''))}</div>
+    </div>
+
+    <!-- Schema -->
+    <div class="tile wide" style="--tile-accent:var(--accent3)">
+      <div class="tile-header"><span class="tile-icon">▦</span><span class="tile-badge">FIELD ANALYSIS</span></div>
+      <div class="tile-label" style="margin-bottom:8px">DETECTED FIELDS (${analysis.fields.length})</div>
+      <div style="display:grid;grid-template-columns:1fr 80px 50px;gap:4px;margin-bottom:6px;font-family:var(--font-mono);font-size:10px;color:var(--muted);padding:0 10px">
+        <span>FIELD PATH</span><span>TYPE</span><span>FILL %</span>
+      </div>
+      <div class="field-list">
+        ${analysis.fields.slice(0, 30).map(f => `
+          <div class="field-row">
+            <span class="field-name">${f.path}</span>
+            <span class="field-type">${f.type}</span>
+            <div>
+              <div class="field-fill"><div class="field-fill-bar" style="width:${f.fill}%"></div></div>
+              <div class="field-fill-pct">${f.fill}%</div>
+            </div>
+          </div>
+        `).join('')}
+      </div>
+    </div>
+
+    <!-- Data Stats -->
+    <div class="tile" style="--tile-accent:var(--accent2)">
+      <div class="tile-header"><span class="tile-icon">◈</span><span class="tile-badge">STATS</span></div>
+      <div style="display:flex;flex-direction:column;gap:10px;margin-top:4px">
+        ${[
+          ['RECORDS', analysis.recordCount, 'items in response'],
+          ['FIELDS', analysis.fields.length, 'unique paths'],
+          ['DEPTH', analysis.depth, 'nesting levels'],
+          ['SIZE', formatBytes(JSON.stringify(data).length), 'response size'],
+          ['RESPONSE', elapsed + 'ms', 'latency'],
+          ['ARRAYS', analysis.arrayCount, 'array fields'],
+          ['NULLS', analysis.nullCount, 'null values'],
+        ].map(([k,v,s]) => `
+          <div style="display:flex;justify-content:space-between;align-items:center">
+            <span style="font-family:var(--font-mono);font-size:10px;color:var(--muted)">${k}</span>
+            <span style="font-family:var(--font-mono);font-size:14px;font-weight:700">${v}</span>
+          </div>
+        `).join('')}
+      </div>
+    </div>
+
+    <!-- Quality Score -->
+    <div class="tile" style="--tile-accent:var(--accent3)">
+      <div class="tile-header"><span class="tile-icon">◎</span><span class="tile-badge">QUALITY</span></div>
+      <div class="tile-label" style="margin-bottom:12px">DATA QUALITY SCORE</div>
+      ${renderScoreGauge(analysis.qualityScore)}
+      <div style="margin-top:12px;display:flex;flex-direction:column;gap:6px">
+        ${analysis.qualityFactors.map(f => `
+          <div style="display:flex;justify-content:space-between;font-family:var(--font-mono);font-size:10px">
+            <span style="color:var(--muted)">${f.label}</span>
+            <span style="color:${f.ok ? 'var(--success)' : 'var(--warning)'}">${f.ok ? '✓' : '!'} ${f.value}</span>
+          </div>
+        `).join('')}
+      </div>
+    </div>
+
+    <!-- Display Suggestions -->
+    <div class="tile wide" style="--tile-accent:var(--warning)">
+      <div class="tile-header"><span class="tile-icon">⬜</span><span class="tile-badge warn">DISPLAY GUIDE</span></div>
+      <div class="tile-label" style="margin-bottom:12px">RECOMMENDED DISPLAY TYPES</div>
+      <div class="display-options">
+        ${suggestions.map(s => `<div class="display-chip ${s.recommended ? 'recommended' : ''}" title="${s.reason}">${s.recommended ? '★ ' : ''}${s.type}</div>`).join('')}
+      </div>
+      <div style="margin-top:14px;font-family:var(--font-mono);font-size:11px;color:var(--muted);line-height:1.7">${suggestions.filter(s=>s.recommended).map(s=>`<div>→ <span style="color:var(--accent3)">${s.type}</span>: ${s.reason}</div>`).join('')}</div>
+    </div>
+
+    <!-- Type distribution -->
+    <div class="tile" style="--tile-accent:var(--accent)">
+      <div class="tile-header"><span class="tile-icon">▤</span><span class="tile-badge">TYPES</span></div>
+      <div class="tile-label" style="margin-bottom:12px">FIELD TYPE DISTRIBUTION</div>
+      ${renderMiniBarChart(analysis.typeDistribution)}
+    </div>
+  `;
+
+  panel.scrollIntoView({ behavior: 'smooth', block: 'start' });
+}
+
+// ═══════════════════════════════════════════════════════════
+// DATA ANALYSIS HELPERS
+// ═══════════════════════════════════════════════════════════
+function analyzeData(data) {
+  const fields = [];
+  const typeCounts = {};
+  let depth = 0, arrayCount = 0, nullCount = 0;
+
+  function walk(obj, path, d) {
+    depth = Math.max(depth, d);
+    if (obj === null) { nullCount++; return; }
+    if (Array.isArray(obj)) {
+      arrayCount++;
+      const sample = obj.slice(0, 5);
+      let filled = 0;
+      sample.forEach(item => { if (item !== null && item !== undefined && item !== '') filled++; });
+      fields.push({ path, type: `array[${obj.length}]`, fill: obj.length ? Math.round(filled/sample.length*100) : 0 });
+      typeCounts['array'] = (typeCounts['array'] || 0) + 1;
+      if (obj[0] && typeof obj[0] === 'object') walk(obj[0], path + '[0]', d + 1);
+    } else if (typeof obj === 'object') {
+      Object.entries(obj).forEach(([k, v]) => walk(v, path ? path + '.' + k : k, d + 1));
+    } else {
+      const type = typeof obj;
+      typeCounts[type] = (typeCounts[type] || 0) + 1;
+      const filled = obj !== null && obj !== undefined && obj !== '' ? 100 : 0;
+      fields.push({ path, type, fill: filled });
+    }
+  }
+
+  walk(data, '', 0);
+
+  // Record count: look for top-level array or common list keys
+  let recordCount = 1;
+  if (Array.isArray(data)) recordCount = data.length;
+  else if (typeof data === 'object' && data) {
+    for (const v of Object.values(data)) {
+      if (Array.isArray(v)) { recordCount = v.length; break; }
+    }
+  }
+
+  const avgFill = fields.length ? Math.round(fields.reduce((s,f) => s + f.fill, 0) / fields.length) : 0;
+  const hasTimestamps = fields.some(f => f.path.match(/date|time|timestamp|created|updated/i));
+  const hasGeo = fields.some(f => f.path.match(/lat|lon|lng|coord|location/i));
+  const hasNumbers = (typeCounts['number'] || 0) > 2;
+
+  const qualityFactors = [
+    { label: 'AVG FILL RATE', value: avgFill + '%', ok: avgFill > 70 },
+    { label: 'FIELD COUNT', value: fields.length, ok: fields.length > 5 },
+    { label: 'RECORD COUNT', value: recordCount, ok: recordCount > 1 },
+    { label: 'HAS TIMESTAMPS', value: hasTimestamps ? 'YES' : 'NO', ok: hasTimestamps },
+    { label: 'HAS GEO DATA', value: hasGeo ? 'YES' : 'NO', ok: hasGeo },
+    { label: 'NUMERIC FIELDS', value: (typeCounts['number'] || 0), ok: hasNumbers },
+  ];
+
+  const qualityScore = Math.min(100, Math.round(
+    (avgFill * 0.4) +
+    (Math.min(fields.length, 20) / 20 * 20) +
+    (Math.min(recordCount, 10) / 10 * 20) +
+    (hasTimestamps ? 10 : 0) +
+    (hasGeo ? 5 : 0) +
+    (hasNumbers ? 5 : 0)
+  ));
+
+  return {
+    fields, depth, arrayCount, nullCount, recordCount,
+    typeDistribution: typeCounts,
+    qualityScore, qualityFactors,
+    hasTimestamps, hasGeo, hasNumbers,
+    avgFill
+  };
+}
+
+function suggestDisplay(analysis, data) {
+  const s = [];
+  const { hasTimestamps, hasGeo, hasNumbers, recordCount, fields } = analysis;
+  const hasImages = fields.some(f => f.path.match(/image|img|photo|thumbnail|poster|avatar/i));
+  const hasTitles = fields.some(f => f.path.match(/title|name|headline|label/i));
+  const hasPrice = fields.some(f => f.path.match(/price|cost|value|amount/i));
+  const hasStatus = fields.some(f => f.path.match(/status|state|type|category/i));
+  const isFlat = analysis.depth <= 2;
+
+  s.push({ type: 'JSON Tree', recommended: false, reason: 'Always useful for raw inspection' });
+
+  if (recordCount > 1 && fields.length > 2) s.push({ type: 'Data Table', recommended: true, reason: `${recordCount} records with ${fields.length} fields — ideal for tabular display` });
+  if (hasTimestamps && hasNumbers) s.push({ type: 'Line Chart', recommended: true, reason: 'Time-series data detected — trend visualization recommended' });
+  if (hasNumbers && !hasTimestamps) s.push({ type: 'Bar Chart', recommended: true, reason: 'Numeric fields found — good for comparison charts' });
+  if (hasGeo) s.push({ type: 'Map / Globe', recommended: true, reason: 'Lat/lon fields detected — geographic visualization' });
+  if (hasImages && hasTitles) s.push({ type: 'Card Grid', recommended: true, reason: 'Images + titles present — card layout works well' });
+  if (hasStatus) s.push({ type: 'Status Board', recommended: true, reason: 'Status/category fields — good for Kanban or badge display' });
+  if (hasPrice) s.push({ type: 'Price Ticker', recommended: true, reason: 'Price data found — ticker or sparkline display' });
+  if (isFlat && recordCount === 1) s.push({ type: 'KPI Tiles', recommended: true, reason: 'Single record with flat fields — tile/metric display' });
+  if (recordCount > 10) s.push({ type: 'Paginated List', recommended: false, reason: 'Large dataset — consider pagination' });
+
+  s.push({ type: 'Searchable List', recommended: false, reason: 'Useful when browsing many records' });
+  s.push({ type: 'Detail Panel', recommended: false, reason: 'Drill-down view for individual records' });
+
+  return s;
+}
+
+function renderScoreGauge(score) {
+  const r = 34, circ = 2 * Math.PI * r;
+  const dash = (score / 100) * circ;
+  const color = score > 70 ? 'var(--success)' : score > 40 ? 'var(--warning)' : 'var(--danger)';
+  return `
+    <div class="score-ring">
+      <svg width="80" height="80" viewBox="0 0 80 80">
+        <circle cx="40" cy="40" r="${r}" fill="none" stroke="var(--border)" stroke-width="6"/>
+        <circle cx="40" cy="40" r="${r}" fill="none" stroke="${color}" stroke-width="6"
+          stroke-dasharray="${dash} ${circ}" stroke-linecap="round"/>
+      </svg>
+      <div class="score-ring-text" style="color:${color}">${score}</div>
+    </div>
+    <div style="text-align:center;font-family:var(--font-mono);font-size:11px;color:var(--muted)">${score>70?'HIGH QUALITY':score>40?'MODERATE':'LOW QUALITY'}</div>
+  `;
+}
+
+function renderMiniBarChart(typeCounts) {
+  const entries = Object.entries(typeCounts);
+  if (!entries.length) return '<div style="color:var(--muted);font-size:11px;font-family:var(--font-mono)">No data</div>';
+  const max = Math.max(...entries.map(e => e[1]));
+  const colors = { string: 'var(--accent)', number: 'var(--accent2)', boolean: 'var(--warning)', array: 'var(--accent3)', object: 'var(--muted)' };
+  return `
+    <div class="mini-bars">
+      ${entries.map(([k,v]) => `
+        <div style="flex:1;display:flex;flex-direction:column;align-items:center;gap:4px">
+          <div class="mini-bar" style="height:${Math.round(v/max*54)+6}px;background:${colors[k]||'var(--accent)'};" title="${k}: ${v}"></div>
+          <div class="mini-bar-label">${k.slice(0,3)}</div>
+          <div style="font-family:var(--font-mono);font-size:10px;color:var(--muted)">${v}</div>
+        </div>
+      `).join('')}
+    </div>
+  `;
+}
+
+function updateSummaryTiles() {
+  const results = Object.values(state.responses);
+  const ok = results.filter(r => r.ok).length;
+  const total = results.length;
+  const statusTile = document.querySelector('#summary-tiles .tile:nth-child(2)');
+  if (statusTile) {
+    const badge = statusTile.querySelector('.tile-badge');
+    const val = statusTile.querySelector('.tile-value');
+    badge.textContent = ok === total ? 'ALL OK' : 'PARTIAL';
+    badge.className = `tile-badge ${ok === total ? 'ok' : 'warn'}`;
+    val.textContent = `${ok}/${total}`;
+    val.style.color = ok === total ? 'var(--success)' : 'var(--warning)';
+  }
+}
+
+// ═══════════════════════════════════════════════════════════
+// UTILS
+// ═══════════════════════════════════════════════════════════
+function syntaxHL(json) {
+  return json
+    .replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;')
+    .replace(/("(\\u[a-zA-Z0-9]{4}|\\[^u]|[^\\"])*"(\s*:)?|\b(true|false|null)\b|-?\d+(?:\.\d*)?(?:[eE][+\-]?\d+)?)/g, match => {
+      let cls = 'num';
+      if (/^"/.test(match)) cls = /:$/.test(match) ? 'key' : 'str';
+      else if (/true|false/.test(match)) cls = 'bool';
+      else if (/null/.test(match)) cls = 'null';
+      return `<span class="${cls}">${match}</span>`;
+    });
+}
+
+function formatBytes(n) {
+  if (n < 1024) return n + 'B';
+  if (n < 1048576) return (n/1024).toFixed(1) + 'KB';
+  return (n/1048576).toFixed(1) + 'MB';
+}
+
+function showEmpty() {
+  document.getElementById('content').innerHTML = `
+    <div class="content-empty">
+      <div class="big-icon">⬡</div>
+      <div>SELECT AN API TO EXPLORE</div>
+    </div>
+  `;
+}
+
+function toast(msg, type = '') {
+  const el = document.getElementById('toast');
+  el.textContent = msg;
+  el.className = `show ${type}`;
+  setTimeout(() => el.className = '', 3000);
+}
+
+// Close modal on backdrop click
+document.getElementById('quickModal').addEventListener('click', e => {
+  if (e.target === document.getElementById('quickModal')) {
+    document.getElementById('quickModal').classList.remove('open');
+  }
+});
+
+init();
+</script>
+</body>
+</html>
